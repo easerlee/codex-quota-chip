@@ -76,6 +76,10 @@ public static class Strings
     public static string ShutdownWaitingWork =>
         T("等 Codex 开工后才开始计时", "waits until Codex has actually worked");
 
+    // Codex 已经闲下来了，但人还在动电脑：倒计时每次击键都重来，所以显式说明在等谁。
+    public static string ShutdownWaitingYou =>
+        T("你还在用电脑，停手后开始计时", "you are still at the keyboard");
+
     public static string ShutdownIn(int minutes) =>
         English ? $"shutting down in {minutes} min" : $"{minutes} 分钟后关机";
 

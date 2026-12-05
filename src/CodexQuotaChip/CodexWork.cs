@@ -560,6 +560,7 @@ public static class CodexWork
         bool enabled,
         WorkReading? reading,
         bool sawWork,
+        bool userActive,
         DateTimeOffset? idleSince,
         DateTimeOffset now,
         TimeSpan idle)
@@ -583,6 +584,13 @@ public static class CodexWork
         if (!sawWork)
         {
             return Strings.ShutdownWaitingWork;
+        }
+
+        // Codex 闲了，但人还在动：倒计时会随着每次击键重来，所以把原因说出来 ——
+        // 否则用户看到「5 分钟后关机」一直不动，会以为功能坏了。
+        if (userActive)
+        {
+            return Strings.ShutdownWaitingYou;
         }
 
         if (idleSince is not { } since)

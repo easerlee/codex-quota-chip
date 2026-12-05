@@ -79,6 +79,9 @@ public partial class MainWindow : Window
     // 这次开启之后有没有亲眼见过 Codex 干活。没有就不许倒计时 —— 睡前打开开关、队列还没跑起来，
     // 不能被当成「干完了」而关机。
     private bool _sawWork;
+
+    // 这轮开启后有没有记过「在等你离开电脑」，只记一次。
+    private bool _loggedWaitingForUser;
     private DateTimeOffset? _workCheckedAt;
     private CodexWork.WorkReading? _work;
 
@@ -546,6 +549,13 @@ public partial class MainWindow : Window
             _userActive = Input.Idle() < idle;
             _sawWork |= _work.Busy;
 
+            // 记一次「其实在等你离开」：不然日志里只看得到「开启了、没关」，像是坏了。
+            if (!_work.Busy && _sawWork && _userActive && !_loggedWaitingForUser)
+            {
+                _loggedWaitingForUser = true;
+                _log.Info("codex is idle, but the user is still active - waiting for the keyboard to go quiet");
+            }
+
             // 起点只认「我们自己观察到的安静」：忙就清零，闲就在第一次看到时记下。
             // 不能再用 reading.LastActivity 当起点 —— 那会把打开开关之前已经过去的安静算进来，
             // 于是开关一开就立刻满足阈值（0.2.47 就是这么误关机的）。
@@ -910,6 +920,7 @@ public partial class MainWindow : Window
         // 「见过它干活」也只认这一次开启之后的。睡前打开开关、队列还没跑起来时，这一条为假，
         // 于是永远不进入倒计时 —— 不会被当成「干完了」而关机。
         _sawWork = false;
+        _loggedWaitingForUser = false;
         // 开着才有那句状态，点也只在开着时走；关掉就把定时器停了，别让它在后台空转。
         if (_armed)
         {
@@ -938,6 +949,7 @@ public partial class MainWindow : Window
             _armed,
             _work,
             _sawWork,
+            _userActive,
             _idleSince,
             DateTimeOffset.Now,
             TimeSpan.FromMinutes(_settings.ShutdownIdleMinutes));
@@ -1180,3 +1192,4 @@ public partial class MainWindow : Window
         return Fullscreen.Covers(Win32.WindowClass(root), rect, Win32.MonitorBounds(_handle));
     }
 }
+

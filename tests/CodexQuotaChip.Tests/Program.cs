@@ -464,31 +464,35 @@ static void TestShutdownAfterWork()
     Equal(false, CodexWork.TimeToShutdown(null, now, idle), "no activity seen at all never shuts down");
 
     Strings.Use("zh");
-    Equal(CodexWork.Describe(false, null, false, null, now, idle) == Strings.ShutdownOff, true,
+    Equal(CodexWork.Describe(false, null, false, false, null, now, idle) == Strings.ShutdownOff, true,
         "switched off reads off, even when the machine has been quiet for hours");
-    Equal(CodexWork.Describe(true, null, false, null, now, idle) == Strings.ShutdownChecking, true,
+    Equal(CodexWork.Describe(true, null, false, false, null, now, idle) == Strings.ShutdownChecking, true,
         "switched on without a reading yet reads as still looking");
     // 还没见它干活：明说在等，而不是假装在倒计时。
-    Equal(CodexWork.Describe(true, new CodexWork.WorkReading(false, "idle", "", now), false, null, now, idle) == Strings.ShutdownWaitingWork, true,
+    Equal(CodexWork.Describe(true, new CodexWork.WorkReading(false, "idle", "", now), false, false, null, now, idle) == Strings.ShutdownWaitingWork, true,
         "idle but codex has not worked since arming: says it is waiting for work");
 
     // 见过它干活、但现在还没记下安静起点：仍然算「还在看」。
-    Equal(CodexWork.Describe(true, new CodexWork.WorkReading(false, "idle", "", now), true, null, now, idle) == Strings.ShutdownChecking, true,
+    Equal(CodexWork.Describe(true, new CodexWork.WorkReading(false, "idle", "", now), true, false, null, now, idle) == Strings.ShutdownChecking, true,
         "worked once but no quiet tick yet reads as still looking");
 
     var quiet = new CodexWork.WorkReading(false, "idle", "open=0 newest=180s tag=idle", now.AddMinutes(-3));
-    Equal(CodexWork.Describe(true, quiet, true, now.AddMinutes(-3), now, idle), Strings.ShutdownIn(2),
+    Equal(CodexWork.Describe(true, quiet, true, false, now.AddMinutes(-3), now, idle), Strings.ShutdownIn(2),
         "three quiet minutes against a five minute threshold leaves two");
 
     // 还剩 30 秒：显示「1 分钟后」，不出现「0 分钟后」。
-    Equal(CodexWork.Describe(true, quiet, true, now.AddSeconds(-270), now, idle), Strings.ShutdownIn(1),
+    Equal(CodexWork.Describe(true, quiet, true, false, now.AddSeconds(-270), now, idle), Strings.ShutdownIn(1),
         "under a minute left still reads as one minute");
 
+    // Codex 已经闲下来、你也干过活，但人还在动：显示在等你离开，而不是一个不会动的倒计时。
+    Equal(CodexWork.Describe(true, quiet, true, true, now.AddMinutes(-3), now, idle) == Strings.ShutdownWaitingYou, true,
+        "codex idle but the user is still active: says it is waiting for the keyboard");
+
     var busy = new CodexWork.WorkReading(true, "open", "open=1 newest=6s tag=open", now);
-    Equal(CodexWork.Describe(true, busy, true, now.AddMinutes(-4), now, idle) == Strings.ShutdownBusy, true,
+    Equal(CodexWork.Describe(true, busy, true, false, now.AddMinutes(-4), now, idle) == Strings.ShutdownBusy, true,
         "a working Codex is named as such, not counted down");
 
-    Equal(CodexWork.Describe(true, quiet, true, now.AddMinutes(-9), now, idle) == Strings.ShutdownAboutTo, true,
+    Equal(CodexWork.Describe(true, quiet, true, false, now.AddMinutes(-9), now, idle) == Strings.ShutdownAboutTo, true,
         "long past the threshold reads as now");
 
     Equal("2m", Readout.Duration(TimeSpan.FromMinutes(2)), "durations under an hour");
@@ -896,4 +900,6 @@ static void Equal<T>(T expected, T actual, string what)
         throw new InvalidOperationException($"{what}: expected {expected}, got {actual}");
     }
 }
+
+
 
