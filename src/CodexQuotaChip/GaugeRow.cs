@@ -12,6 +12,7 @@ public sealed class GaugeRow : FrameworkElement
     private readonly string _label;
     private double? _remaining;
     private long? _resetsAt;
+    private bool _windowless;
     private Settings _settings;
 
     public GaugeRow(string label, Settings settings)
@@ -23,10 +24,13 @@ public sealed class GaugeRow : FrameworkElement
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
     }
 
-    public void Show(double? remaining, long? resetsAt, Settings settings)
+    // windowless：这个套餐根本没有这一项（Pro 没有 5H）→ 画满格绿条，表示不受这条限制。
+    // 两种情况共用这个入口，因为「没有这一项」和「没有读数」是两回事：后者仍然显示破折号。
+    public void Show(double? remaining, long? resetsAt, bool windowless, Settings settings)
     {
         _remaining = remaining;
         _resetsAt = resetsAt;
+        _windowless = windowless;
         _settings = settings;
         InvalidateVisual();
     }
@@ -47,10 +51,14 @@ public sealed class GaugeRow : FrameworkElement
 
         // 右侧百分比：右边缘固定，和左边标签同字号、同颜色。列宽按最宽的「100%」算，所以两条
         // 进度条缩短的量一样 —— 数字位数变化不会让它们左右跳。
-        var known = Readout.HasWindow(_remaining, _resetsAt);
+        // 没有这一项（Pro 的 5H）时画满格：表示不受这条限制。绿的，不是空的。
+        // 完全没有读数（不是「没有这一项」，而是取数失败）仍旧留空条。
+        var known = _windowless || _remaining.HasValue;
+        var remaining = _windowless ? Readout.Unlimited : _remaining;
 
         var column = PercentWidth(height, dpi);
-        var percent = TextDrawing.Format(Readout.Percent(_remaining, _resetsAt), textSize, FontWeights.Normal, text, dpi);
+        var shown = known ? Readout.DisplayPercent(_remaining, _resetsAt, _windowless) : "--";
+        var percent = TextDrawing.Format(shown, textSize, FontWeights.Normal, text, dpi);
         percent.MaxLineCount = 1;
         TextDrawing.DrawInk(
             dc, percent, width - BarRightMargin - percent.WidthIncludingTrailingWhitespace, height);
@@ -76,9 +84,9 @@ public sealed class GaugeRow : FrameworkElement
             return;
         }
 
-        var filled = Math.Clamp(barWidth * Math.Clamp(_remaining.Value, 0.0, 100.0) / 100.0, Radius * 2, barWidth);
+        var filled = Math.Clamp(barWidth * Math.Clamp(remaining.Value, 0.0, 100.0) / 100.0, Radius * 2, barWidth);
         dc.DrawRoundedRectangle(
-            new SolidColorBrush(Theme.ForRemaining(_remaining, _settings)),
+            new SolidColorBrush(Theme.ForRemaining(remaining, _settings)),
             null,
             new Rect(left, barTop, filled, barHeight),
             Radius,

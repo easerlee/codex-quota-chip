@@ -142,7 +142,7 @@ public sealed class ChipPanel : Border
         }
 
         var valueWidth = MeasureColumn(ordered, now, MinValueWidth, 13, (remaining, resetsAt, at, _) => ValueText(remaining, resetsAt, at));
-        var resetWidth = MeasureColumn(ordered, now, MinResetWidth, 12, ResetText);
+        var resetWidth = MeasureColumn(ordered, now, MinResetWidth, 12, (remaining, resetsAt, at, weekly) => ResetText(remaining, resetsAt, at, weekly));
 
         var first = true;
         // 一个账号是一整块（名字行 + 5H + WK + 到期日）。鼠标进到这一块里任意位置，名字行最右边的
@@ -169,8 +169,8 @@ public sealed class ChipPanel : Border
                 new ResetCredits(account.ResetCredits ?? 0, account.ResetCreditsExpireAt),
                 now,
                 remove));
-            block.Children.Add(Metric("5H", account.FiveHourLeft, account.FiveHourResetsAt, now, _settings, weekly: false, valueWidth, resetWidth));
-            block.Children.Add(Metric("WK", account.WeekLeft, account.WeekResetsAt, now, _settings, weekly: true, valueWidth, resetWidth));
+            block.Children.Add(Metric("5H", account.FiveHourLeft, account.FiveHourResetsAt, now, _settings, weekly: false, valueWidth, resetWidth, windowless: account.FiveHourLeft is null && account.WeekLeft is not null));
+            block.Children.Add(Metric("WK", account.WeekLeft, account.WeekResetsAt, now, _settings, weekly: true, valueWidth, resetWidth, windowless: false));
             block.Children.Add(ExpiryRow(account.PlanUntil));
 
             if (remove is not null)
@@ -498,10 +498,12 @@ public sealed class ChipPanel : Border
         Settings settings,
         bool weekly,
         double valueWidth,
-        double resetWidth)
+        double resetWidth,
+        bool windowless = false)
     {
-        var spent = Readout.Spent(remaining, resetsAt, now);
-        var color = Theme.Panel.ForRemaining(remaining, settings);
+        // 套餐没有这一项（Pro 没有 5H）：满格绿条 + 100%，和浮窗上一致。
+        var spent = !windowless && Readout.Spent(remaining, resetsAt, now);
+        var color = windowless ? Theme.Panel.Ok : Theme.Panel.ForRemaining(remaining, settings);
 
         var row = new Grid { Margin = new Thickness(RowInset, 2, RowInset, 2) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth) });
@@ -516,11 +518,11 @@ public sealed class ChipPanel : Border
 
         // A spent window has just refilled, so its bar is full: "已重置" is a label, not an empty
         // chart. A full window is a good window, so it keeps the full-window green.
-        var bar = Bar(BarPercent(remaining, resetsAt, now), spent ? Theme.Panel.Ok : color);
+        var bar = Bar(BarPercent(remaining, resetsAt, now, windowless), spent ? Theme.Panel.Ok : color);
         Grid.SetColumn(bar, 1);
         row.Children.Add(bar);
 
-        var value = Caption(ValueText(remaining, resetsAt, now), spent ? Theme.Panel.Dim : color, 13);
+        var value = Caption(ValueText(remaining, resetsAt, now, windowless), spent ? Theme.Panel.Dim : color, 13);
         value.FontWeight = FontWeights.SemiBold;
         value.VerticalAlignment = VerticalAlignment.Center;
         value.TextAlignment = TextAlignment.Left;
@@ -528,7 +530,7 @@ public sealed class ChipPanel : Border
         Grid.SetColumn(value, 2);
         row.Children.Add(value);
 
-        var reset = Caption(ResetText(remaining, resetsAt, now, weekly), Theme.Panel.Dim, 12);
+        var reset = Caption(ResetText(remaining, resetsAt, now, weekly, windowless), Theme.Panel.Dim, 12);
         reset.VerticalAlignment = VerticalAlignment.Center;
         // Right-aligned, so every reset time ends on the same edge as the sliding controls.
         reset.HorizontalAlignment = HorizontalAlignment.Right;
@@ -541,25 +543,20 @@ public sealed class ChipPanel : Border
         return row;
     }
 
-    // 没有这个窗口（Pro 及更高的套餐没有 5H）时显示破折号，不显示「已重置」也不画满格。
-    private static string ValueText(double? remaining, long? resetsAt, DateTimeOffset now) =>
-        !Readout.HasWindow(remaining, resetsAt) ? "--"
+    // 没有这一项（Pro 的 5H）按满格显示：表示不受这条限制，而不是「没有数据」。
+    private static string ValueText(double? remaining, long? resetsAt, DateTimeOffset now, bool windowless = false) =>
+        windowless || !Readout.HasWindow(remaining, resetsAt) ? Readout.Percent(Readout.Unlimited)
         : Readout.Spent(remaining, resetsAt, now) ? Strings.ResetLabel
         : Readout.Percent(remaining);
 
-    private static string ResetText(double? remaining, long? resetsAt, DateTimeOffset now, bool weekly) =>
-        !Readout.HasWindow(remaining, resetsAt) ? string.Empty
+    private static string ResetText(double? remaining, long? resetsAt, DateTimeOffset now, bool weekly, bool windowless = false) =>
+        windowless || !Readout.HasWindow(remaining, resetsAt) ? string.Empty
         : Readout.Spent(remaining, resetsAt, now) ? string.Empty
         : Readout.When(remaining, resetsAt, now, weekly);
 
-    // How full a metric row's bar is. A window that has just refilled is full again, so a reset
-    // reads as a full bar rather than as an empty chart - the overlay draws the same thing from
-    // the reading itself, and this is what keeps the panel's two rows agreeing with it.
-    // 没有这个窗口（Pro 套餐没有 5H）时是空条，不是满条。
-    public static double BarPercent(double? remaining, long? resetsAt, DateTimeOffset now) =>
-        !Readout.HasWindow(remaining, resetsAt) ? 0.0
-        : Readout.Spent(remaining, resetsAt, now) ? 100.0
-        : Math.Clamp(remaining ?? 0.0, 0.0, 100.0);
+    // 没有这一项（Pro 的 5H）画满条绿色：那代表不受限制。
+    public static double BarPercent(double? remaining, long? resetsAt, DateTimeOffset now, bool windowless = false) =>
+        windowless ? Readout.Unlimited : Readout.BarRemaining(remaining, resetsAt, now, windowless: false);
 
     // The widest text this panel will show in a column, so the column hugs its content instead
     // of leaving a gap. The same picker feeds the renderer, so the two cannot disagree.
@@ -710,3 +707,5 @@ public sealed class ChipPanel : Border
         Foreground = new SolidColorBrush(color)
     };
 }
+
+

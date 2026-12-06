@@ -6,11 +6,13 @@ namespace CodexQuotaChip;
 // pure so the rules can be tested without a window.
 public static class Readout
 {
-    // 这个窗口到底存不存在。Pro 及更高的套餐没有 5 小时窗口，服务端就不发它：读数是 null，
-    // 或者剩下一个刚好 100% 却没给重置时间的空壳（窗口只在第一次使用后才开始计时）。
-    // 这两种都不能画成「满格」——满格读起来像还有很多额度，其实根本没这一项。
+    // 这个窗口到底有没有读数。Pro 及更高的套餐没有 5 小时窗口：读数要么是 null，要么是
+    // 「100% 但没有重置时间」的空壳（服务端只在第一次使用时才开始这个窗口的计时）。
     public static bool HasWindow(double? remainingPercent, long? resetsAt) =>
         remainingPercent.HasValue && (resetsAt.HasValue || remainingPercent.Value < 99.5);
+
+    // 没有这一项时画成什么：满格。这是「不受这条限制」的意思，不是「还有很多额度」。
+    public const double Unlimited = 100.0;
 
     // A window has no trustworthy clock when it is full (the server only starts the 5-hour
     // window when it is first used) or when its reset time has already passed.
@@ -21,14 +23,22 @@ public static class Readout
     public static string Percent(double? remainingPercent) =>
         remainingPercent.HasValue ? $"{Math.Round(remainingPercent.Value):0}%" : "--";
 
-    // 没有窗口的读数是空壳：显示破折号，而不是 100%。
-    public static string Percent(double? remainingPercent, long? resetsAt) =>
-        HasWindow(remainingPercent, resetsAt) ? Percent(remainingPercent) : "--";
+    // 显示用的百分比。windowless：这个套餐根本没有这一项（Pro 没有 5H）→ 写满格。
+    // 没有读数（取数失败）时仍写破折号，那是「不知道」，跟「不受限制」是两回事。
+    public static string DisplayPercent(double? remainingPercent, long? resetsAt, bool windowless) =>
+        windowless ? Percent(Unlimited) : Percent(remainingPercent);
+
+    // 画条用的百分比：windowless 画满；没有读数画空；其余按读数来（刚重置的窗口也是满的）。
+    public static double BarRemaining(double? remainingPercent, long? resetsAt, DateTimeOffset now, bool windowless) =>
+        windowless ? Unlimited
+        : !remainingPercent.HasValue ? 0.0
+        : Spent(remainingPercent, resetsAt, now) ? Unlimited
+        : Math.Clamp(remainingPercent.Value, 0.0, 100.0);
 
     // What the panel prints next to a percentage: the clock for 5H, the countdown for the week.
     public static string When(double? remainingPercent, long? resetsAt, DateTimeOffset now, bool weekly)
     {
-        // 没有这个窗口（Pro 及更高的套餐没有 5H）：写破折号，不写「已重置」——那是两回事。
+        // 没有这个窗口（Pro 的 5H）：没有时钟可写，留空由调用方决定，这里给破折号。
         if (!HasWindow(remainingPercent, resetsAt))
         {
             return weekly ? "reset --" : "--:--";

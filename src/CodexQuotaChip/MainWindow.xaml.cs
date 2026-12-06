@@ -764,8 +764,11 @@ public partial class MainWindow : Window
 
     private void Render()
     {
-        _fiveHour.Show(_reading?.FiveHour?.RemainingPercent, _reading?.FiveHour?.ResetsAt, _settings);
-        _week.Show(_reading?.Weekly?.RemainingPercent, _reading?.Weekly?.ResetsAt, _settings);
+        // Pro 及更高的套餐没有 5H 这一项：周额度有数、5H 没有，就画成满格（不受限制）。
+        var fiveWindowless = _reading is { FiveHour: null, Weekly: not null }
+                             || _reading?.FiveHour is { RemainingPercent: null, ResetsAt: null };
+        _fiveHour.Show(_reading?.FiveHour?.RemainingPercent, _reading?.FiveHour?.ResetsAt, fiveWindowless, _settings);
+        _week.Show(_reading?.Weekly?.RemainingPercent, _reading?.Weekly?.ResetsAt, windowless: false, _settings);
 
         var now = DateTimeOffset.Now;
         var rowHeight = Root.ActualHeight > 0 ? Root.ActualHeight / 3 : DefaultHeight / 3.0;
@@ -1192,5 +1195,6 @@ public partial class MainWindow : Window
         return Fullscreen.Covers(Win32.WindowClass(root), rect, Win32.MonitorBounds(_handle));
     }
 }
+
 
 
