@@ -1,6 +1,6 @@
 {
   "name": "codex-quota-chip",
-  "version": "0.2.55",
+  "version": "0.2.56",
   "description": "Windows 任务栏上的 Codex 额度浮窗：装上就有一条 5H/周额度条和右键账号面板",
   "license": "MIT",
   "author": "easerlee",
@@ -41,6 +41,6 @@
   ],
   "codexQuotaChip": {
     "_comment": "sha256 of CodexQuotaChip-<version>-win-x64.zip on the matching GitHub release. Bump it together with version, or the install refuses to run the download.",
-    "sha256": "62bb850f082bbc1cd0a7df0fd6fd224dd5c86356d650435d6b5ba7cc6676a5a1"
+    "sha256": "268bc6e3466867616079d15164f415a2c3f99c2d070c6b25cb34b8c4b3481ef5"
   }
 }

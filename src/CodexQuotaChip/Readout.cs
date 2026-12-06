@@ -27,9 +27,10 @@ public static class Readout
     public static string DisplayPercent(double? remainingPercent, long? resetsAt, bool windowless) =>
         windowless ? "--" : Percent(remainingPercent);
 
-    // 画条用的百分比：没有这一项或没有读数都画空条；刚重置的窗口才是满的。
+    // 画条用的百分比：没有这一项（Pro 的 5H）画满条，数字写破折号 —— 满条表示不受限制。
     public static double BarRemaining(double? remainingPercent, long? resetsAt, DateTimeOffset now, bool windowless) =>
-        windowless || !remainingPercent.HasValue ? 0.0
+        windowless ? Unlimited
+        : !remainingPercent.HasValue ? 0.0
         : Spent(remainingPercent, resetsAt, now) ? Unlimited
         : Math.Clamp(remainingPercent.Value, 0.0, 100.0);
 
@@ -113,3 +114,4 @@ public static class Readout
         return text.Length <= limit ? text : text[..(limit - 3)] + "...";
     }
 }
+
