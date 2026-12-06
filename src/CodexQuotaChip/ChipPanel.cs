@@ -543,9 +543,9 @@ public sealed class ChipPanel : Border
         return row;
     }
 
-    // 没有这一项（Pro 的 5H）按满格显示：表示不受这条限制，而不是「没有数据」。
+    // 没有这一项（Pro 的 5H）显示破折号：没有读数就不画读数，也不写「已重置」。
     private static string ValueText(double? remaining, long? resetsAt, DateTimeOffset now, bool windowless = false) =>
-        windowless || !Readout.HasWindow(remaining, resetsAt) ? Readout.Percent(Readout.Unlimited)
+        windowless || !Readout.HasWindow(remaining, resetsAt) ? "--"
         : Readout.Spent(remaining, resetsAt, now) ? Strings.ResetLabel
         : Readout.Percent(remaining);
 
@@ -554,9 +554,9 @@ public sealed class ChipPanel : Border
         : Readout.Spent(remaining, resetsAt, now) ? string.Empty
         : Readout.When(remaining, resetsAt, now, weekly);
 
-    // 没有这一项（Pro 的 5H）画满条绿色：那代表不受限制。
+    // 没有这一项（Pro 的 5H）画空条；刚重置的窗口才画满。
     public static double BarPercent(double? remaining, long? resetsAt, DateTimeOffset now, bool windowless = false) =>
-        windowless ? Readout.Unlimited : Readout.BarRemaining(remaining, resetsAt, now, windowless: false);
+        Readout.BarRemaining(remaining, resetsAt, now, windowless);
 
     // The widest text this panel will show in a column, so the column hugs its content instead
     // of leaving a gap. The same picker feeds the renderer, so the two cannot disagree.

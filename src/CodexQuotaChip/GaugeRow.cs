@@ -51,10 +51,9 @@ public sealed class GaugeRow : FrameworkElement
 
         // 右侧百分比：右边缘固定，和左边标签同字号、同颜色。列宽按最宽的「100%」算，所以两条
         // 进度条缩短的量一样 —— 数字位数变化不会让它们左右跳。
-        // 没有这一项（Pro 的 5H）时画满格：表示不受这条限制。绿的，不是空的。
-        // 完全没有读数（不是「没有这一项」，而是取数失败）仍旧留空条。
-        var known = _windowless || _remaining.HasValue;
-        var remaining = _windowless ? Readout.Unlimited : _remaining;
+        // 没有这一项（Pro 的 5H）时留空条 + 破折号：没有任何读数，就不画读数。
+        var known = !_windowless && _remaining.HasValue;
+        var remaining = _remaining;
 
         var column = PercentWidth(height, dpi);
         var shown = known ? Readout.DisplayPercent(_remaining, _resetsAt, _windowless) : "--";

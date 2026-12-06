@@ -23,15 +23,13 @@ public static class Readout
     public static string Percent(double? remainingPercent) =>
         remainingPercent.HasValue ? $"{Math.Round(remainingPercent.Value):0}%" : "--";
 
-    // 显示用的百分比。windowless：这个套餐根本没有这一项（Pro 没有 5H）→ 写满格。
-    // 没有读数（取数失败）时仍写破折号，那是「不知道」，跟「不受限制」是两回事。
+    // 这个套餐没有这一项时（Pro 没有 5H）显示破折号：没有读数就是没有读数，不冒充满格。
     public static string DisplayPercent(double? remainingPercent, long? resetsAt, bool windowless) =>
-        windowless ? Percent(Unlimited) : Percent(remainingPercent);
+        windowless ? "--" : Percent(remainingPercent);
 
-    // 画条用的百分比：windowless 画满；没有读数画空；其余按读数来（刚重置的窗口也是满的）。
+    // 画条用的百分比：没有这一项或没有读数都画空条；刚重置的窗口才是满的。
     public static double BarRemaining(double? remainingPercent, long? resetsAt, DateTimeOffset now, bool windowless) =>
-        windowless ? Unlimited
-        : !remainingPercent.HasValue ? 0.0
+        windowless || !remainingPercent.HasValue ? 0.0
         : Spent(remainingPercent, resetsAt, now) ? Unlimited
         : Math.Clamp(remainingPercent.Value, 0.0, 100.0);
 

@@ -800,8 +800,8 @@ static void TestBarPercent()
 }
 
 // Pro 及更高的套餐没有 5 小时窗口：读数是 null，或者剩下一个「100% 但没有重置时间」的空壳。
-// 这两种都画成绿色满格 —— 表示不受这条限制，而不是「没有数据」。
-// 真的取不到数（两条窗口都缺）仍然留破折号和空条，那才是「不知道」。
+// 这两种都显示破折号 + 空条：没有这一项就是没有读数，不冒充满格。
+// 取数失败也是破折号 + 空条，两者在这里表现一致。
 static void TestWindowPresence()
 {
     var now = DateTimeOffset.Parse("2026-12-06T16:00:00+08:00");
@@ -812,8 +812,8 @@ static void TestWindowPresence()
     Equal(true, Readout.HasWindow(100, soon), "a full window with a reset time is a real window");
     Equal(true, Readout.HasWindow(65, null), "a used-up reading is a window even without a clock");
 
-    Equal("100%", Readout.DisplayPercent(null, null, windowless: true), "a plan without 5H shows a full bar");
-    Equal("100%", Readout.DisplayPercent(100, null, windowless: true), "the empty shell shows full as well");
+    Equal("--", Readout.DisplayPercent(null, null, windowless: true), "a plan without 5H prints a dash" );
+    Equal("--", Readout.DisplayPercent(100, null, windowless: true), "the empty shell prints a dash as well");
     Equal("100%", Readout.DisplayPercent(100, soon, windowless: false), "a real full window still prints 100%");
     Equal("65%", Readout.DisplayPercent(65, null, windowless: false), "a plain reading prints itself");
 
@@ -821,8 +821,8 @@ static void TestWindowPresence()
     Equal("reset --", Readout.When(100, null, now, weekly: true), "no week window prints a dash countdown");
     Equal(Strings.ResetLabel, Readout.When(100, soon, now, weekly: false), "a refilled window still says so");
 
-    Equal(100.0, ChipPanel.BarPercent(null, null, now, windowless: true), "a plan without 5H draws a full bar");
-    Equal(100.0, ChipPanel.BarPercent(100, null, now, windowless: true), "the empty shell draws full");
+    Equal(0.0, ChipPanel.BarPercent(null, null, now, windowless: true), "a plan without 5H draws an empty bar");
+    Equal(0.0, ChipPanel.BarPercent(100, null, now, windowless: true), "the empty shell draws empty");
     Equal(100.0, ChipPanel.BarPercent(100, soon, now, windowless: false), "a refilled window draws full");
     Equal(0.0, ChipPanel.BarPercent(null, null, now, windowless: false), "no reading at all still draws an empty bar");
 }
@@ -929,6 +929,7 @@ static void Equal<T>(T expected, T actual, string what)
         throw new InvalidOperationException($"{what}: expected {expected}, got {actual}");
     }
 }
+
 
 
 
