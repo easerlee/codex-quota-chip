@@ -33,6 +33,7 @@ var tests = new (string Name, Action Body)[]
     ("account history file", TestAccountFile),
     ("the interface switches language", TestLanguage),
     ("a second monitor's window does not park the chip", TestDualMonitor),
+    ("a plan without a 5 hour window", TestWindowPresence),
     ("work idle enough arms the shutdown", TestShutdownAfterWork),
     ("the probe reads turns, not mtimes", TestCodexWorkProbe),
     ("the waiting dots cycle one to three", TestDots),
@@ -798,6 +799,30 @@ static void TestBarPercent()
     Equal(0.0, ChipPanel.BarPercent(null, null, now), "no reading is an empty bar");
 }
 
+// Pro 及更高的套餐没有 5 小时窗口：读数是 null，或者剩下一个「100% 但没有重置时间」的空壳。
+// 这两种都不能画成满格 —— 满格读起来像还有很多额度，其实根本没这一项。
+static void TestWindowPresence()
+{
+    var now = DateTimeOffset.Parse("2026-12-06T16:00:00+08:00");
+    var soon = now.AddHours(3).ToUnixTimeSeconds();
+
+    Equal(false, Readout.HasWindow(null, null), "no reading and no clock is not a window");
+    Equal(false, Readout.HasWindow(100, null), "a full window with no reset time has not started - not a window");
+    Equal(true, Readout.HasWindow(100, soon), "a full window with a reset time is a real window");
+    Equal(true, Readout.HasWindow(65, null), "a used-up reading is a window even without a clock");
+
+    Equal("--", Readout.Percent(100, null), "the empty shell prints as a dash, not 100%");
+    Equal("100%", Readout.Percent(100, soon), "a real full window still prints 100%");
+    Equal("65%", Readout.Percent(65, null), "a plain reading prints itself");
+
+    Equal("--:--", Readout.When(100, null, now, weekly: false), "no 5H window prints a dash clock");
+    Equal("reset --", Readout.When(100, null, now, weekly: true), "no week window prints a dash countdown");
+    Equal(Strings.ResetLabel, Readout.When(100, soon, now, weekly: false), "a refilled window still says so");
+
+    Equal(0.0, ChipPanel.BarPercent(100, null, now), "no window draws an empty bar, never a full one");
+    Equal(100.0, ChipPanel.BarPercent(100, soon, now), "a refilled window draws full");
+}
+
 static void TestFreshness()
 {
     var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
@@ -900,6 +925,7 @@ static void Equal<T>(T expected, T actual, string what)
         throw new InvalidOperationException($"{what}: expected {expected}, got {actual}");
     }
 }
+
 
 
 

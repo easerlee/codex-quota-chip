@@ -11,6 +11,7 @@ public sealed class GaugeRow : FrameworkElement
 
     private readonly string _label;
     private double? _remaining;
+    private long? _resetsAt;
     private Settings _settings;
 
     public GaugeRow(string label, Settings settings)
@@ -22,9 +23,10 @@ public sealed class GaugeRow : FrameworkElement
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
     }
 
-    public void Show(double? remaining, Settings settings)
+    public void Show(double? remaining, long? resetsAt, Settings settings)
     {
         _remaining = remaining;
+        _resetsAt = resetsAt;
         _settings = settings;
         InvalidateVisual();
     }
@@ -45,8 +47,10 @@ public sealed class GaugeRow : FrameworkElement
 
         // 右侧百分比：右边缘固定，和左边标签同字号、同颜色。列宽按最宽的「100%」算，所以两条
         // 进度条缩短的量一样 —— 数字位数变化不会让它们左右跳。
+        var known = Readout.HasWindow(_remaining, _resetsAt);
+
         var column = PercentWidth(height, dpi);
-        var percent = TextDrawing.Format(Readout.Percent(_remaining), textSize, FontWeights.Normal, text, dpi);
+        var percent = TextDrawing.Format(Readout.Percent(_remaining, _resetsAt), textSize, FontWeights.Normal, text, dpi);
         percent.MaxLineCount = 1;
         TextDrawing.DrawInk(
             dc, percent, width - BarRightMargin - percent.WidthIncludingTrailingWhitespace, height);
@@ -67,7 +71,7 @@ public sealed class GaugeRow : FrameworkElement
         dc.DrawRoundedRectangle(
             new SolidColorBrush(Theme.Track(_settings.Plate)), null, new Rect(left, barTop, barWidth, barHeight), Radius, Radius);
 
-        if (!_remaining.HasValue)
+        if (!known)
         {
             return;
         }

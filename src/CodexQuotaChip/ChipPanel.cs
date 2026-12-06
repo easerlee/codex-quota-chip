@@ -541,17 +541,25 @@ public sealed class ChipPanel : Border
         return row;
     }
 
+    // 没有这个窗口（Pro 及更高的套餐没有 5H）时显示破折号，不显示「已重置」也不画满格。
     private static string ValueText(double? remaining, long? resetsAt, DateTimeOffset now) =>
-        Readout.Spent(remaining, resetsAt, now) ? Strings.ResetLabel : Readout.Percent(remaining);
+        !Readout.HasWindow(remaining, resetsAt) ? "--"
+        : Readout.Spent(remaining, resetsAt, now) ? Strings.ResetLabel
+        : Readout.Percent(remaining);
 
     private static string ResetText(double? remaining, long? resetsAt, DateTimeOffset now, bool weekly) =>
-        Readout.Spent(remaining, resetsAt, now) ? string.Empty : Readout.When(remaining, resetsAt, now, weekly);
+        !Readout.HasWindow(remaining, resetsAt) ? string.Empty
+        : Readout.Spent(remaining, resetsAt, now) ? string.Empty
+        : Readout.When(remaining, resetsAt, now, weekly);
 
     // How full a metric row's bar is. A window that has just refilled is full again, so a reset
     // reads as a full bar rather than as an empty chart - the overlay draws the same thing from
     // the reading itself, and this is what keeps the panel's two rows agreeing with it.
+    // 没有这个窗口（Pro 套餐没有 5H）时是空条，不是满条。
     public static double BarPercent(double? remaining, long? resetsAt, DateTimeOffset now) =>
-        Readout.Spent(remaining, resetsAt, now) ? 100.0 : Math.Clamp(remaining ?? 0.0, 0.0, 100.0);
+        !Readout.HasWindow(remaining, resetsAt) ? 0.0
+        : Readout.Spent(remaining, resetsAt, now) ? 100.0
+        : Math.Clamp(remaining ?? 0.0, 0.0, 100.0);
 
     // The widest text this panel will show in a column, so the column hugs its content instead
     // of leaving a gap. The same picker feeds the renderer, so the two cannot disagree.
